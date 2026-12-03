@@ -664,12 +664,18 @@ header.top{border-bottom:1px solid rgba(199,154,58,.14);box-shadow:0 10px 30px -
   padding-top:18px;border-top:1px solid #3A2A22}
 .voicings{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
 .vc{
-  background:var(--tolex-2);border:1px solid #372822;border-radius:5px;padding:12px 8px 10px;cursor:pointer;text-align:center;
-  transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s;box-shadow:var(--sh-1),var(--lip);
+  background:var(--bone);border:1px solid #CFC5B4;border-radius:5px;padding:12px 8px 10px;cursor:pointer;text-align:center;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),border-color .2s,box-shadow .2s;box-shadow:var(--sh-1);
 }
-.vc:hover{transform:translateY(-4px);border-color:var(--brass);box-shadow:var(--sh-3),var(--lip)}
-.vc b{display:block;font-family:var(--ff-display);font-size:.94rem;color:var(--bone);margin-top:7px}
-.vc i{display:block;font-style:normal;font-family:var(--ff-mono);font-size:.62rem;color:var(--brass);letter-spacing:.07em;margin-top:2px}
+.vc:hover{transform:translateY(-4px);border-color:var(--brass);box-shadow:var(--sh-3)}
+.vc b{display:block;font-family:var(--ff-display);font-size:.98rem;color:var(--ink);margin-top:6px}
+.vc i{display:block;font-style:normal;font-family:var(--ff-mono);font-size:.62rem;color:#6B6055;letter-spacing:.07em;margin-top:2px}
+.vc .diff i{background:#D6CCBC}
+.vc .diff i.on{background:#A8772A}
+.dgc-b{font-family:var(--ff-mono);font-size:11px;font-weight:700;fill:#15100D;text-anchor:end}
+.dgc-x{font-family:var(--ff-mono);font-size:11px;font-weight:700;fill:#A6413C;text-anchor:middle}
+.dgc-n{font-family:var(--ff-mono);font-size:9.5px;font-weight:700;fill:#F7F2E8;text-anchor:middle}
+.dgc-s{font-family:var(--ff-mono);font-size:8px;fill:#5A4E44;text-anchor:middle}
 .vc .diff{justify-content:center;margin-top:7px}
 .vc .diff i{width:4px;height:9px;margin:0}
 .dg{width:100%;height:auto}
@@ -683,7 +689,7 @@ header.top{border-bottom:1px solid rgba(199,154,58,.14);box-shadow:0 10px 30px -
 .gwarn{margin:0 0 16px}
 .gsub{font-family:var(--ff-display);font-size:1.02rem;margin:20px 0 10px;color:var(--bone)}
 .gsub .muted{font-family:var(--ff-body,inherit);font-size:.8rem}
-.vc .gref{color:var(--seafoam);text-transform:none;letter-spacing:.02em}
+.vc .gref{color:#2F7A68;text-transform:none;letter-spacing:.02em}
 .gtun-ex{margin:14px 0 0;color:var(--nickel)}
 .gtun-ex b{color:var(--brass)}
 .fbtn[aria-pressed="true"] .muted{color:inherit;opacity:.75}
@@ -3020,42 +3026,71 @@ function gNom(x){
 const gNiv=s=>s<2.5?1:s<4.2?2:s<5.8?3:s<7.6?4:5;
 const gTun=()=>TUNINGS[TUN].m;
 
-/* diagramme : même dessin que l'explorateur, plus le nom de chaque corde à vide */
-function gDiagSVG(x,tun){
-  const v=x.v, f=x.f;
+/* ============================================================
+   DIAGRAMME D'ACCORD — un seul dessin pour tout le site
+   Fond clair, frettes nettes, sillet épais quand l'accord part de
+   la case 1, numéro de case à gauche sinon. Chaque point est posé
+   ENTRE deux frettes, dans la case qu'il désigne. Sous le manche :
+   la note de chaque corde à vide dans l'accordage utilisé.
+   ============================================================ */
+function dessinAccord(v,f,o){
+  o=o||{};
+  const tun=o.tun||TUNINGS.standard.m;
   const pos=v.filter(k=>k>0);
   const min=pos.length?Math.min(...pos):1, max=pos.length?Math.max(...pos):1;
-  const b=(max<=4)?1:min, NF=Math.max(4,Math.min(5,max-b+1));
-  const W=118,H=150,L=17,T=32,SP=(W-2*L)/5,FH=(H-T-28)/NF;
-  let s='<svg viewBox="0 0 '+W+' '+H+'" class="dg" role="img" aria-label="Diagramme '+esc(gNom(x))+'">'+
-    '<rect x="'+(L-7)+'" y="'+T+'" width="'+(W-2*L+14)+'" height="'+(NF*FH)+'" rx="2" fill="url(#dgw)"/>';
-  for(let i=0;i<6;i++) s+='<line x1="'+(L+i*SP)+'" y1="'+T+'" x2="'+(L+i*SP)+'" y2="'+(T+NF*FH)+'" stroke="#C8BCA9" stroke-width="'+(.6+(5-i)*.22)+'" opacity=".85"/>';
-  for(let k=0;k<=NF;k++) s+='<line x1="'+(L-7)+'" y1="'+(T+k*FH)+'" x2="'+(W-L+7)+'" y2="'+(T+k*FH)+'" stroke="'+(k===0&&b===1?"#EDE7DA":"url(#dgf)")+'" stroke-width="'+(k===0&&b===1?4:1.4)+'"/>';
-  if(b>1) s+='<text x="'+(L-11)+'" y="'+(T+FH*.7)+'" class="dgb">'+b+'</text>';
-  if(x.barre){
-    const x1=L+x.barre.from*SP, x2=L+x.barre.to*SP, y=T+(x.barre.fret-b)*FH+FH/2;
-    s+='<rect x="'+(x1-7.5)+'" y="'+(y-7.5)+'" width="'+(x2-x1+15)+'" height="15" rx="7.5" fill="#17110E" opacity=".92"/>';
+  const b=(max<=4)?1:min;                         /* première case dessinée */
+  const NF=5;                                     /* toujours cinq cases : des diagrammes de même taille */
+  const W=124,H=160,L=26,R=12,T=30,FH=22,SP=(W-L-R)/5;
+  const xs=i=>L+i*SP, yf=k=>T+k*FH;               /* corde i ; frette k (0 = haut) */
+  const yc=fr=>yf(fr-b)+FH/2;                     /* milieu de la case fr */
+  /* barré : donné par le calculateur, sinon déduit des doigts (index sur
+     plusieurs cordes à la même case) */
+  let bar=o.barre||null;
+  if(!bar&&f){
+    const un=f.map((n,i)=>({n,i})).filter(q=>q.n===1&&v[q.i]>0);
+    if(un.length>1&&un.every(q=>v[q.i]===v[un[0].i]))
+      bar={fret:v[un[0].i],from:Math.min(...un.map(q=>q.i)),to:Math.max(...un.map(q=>q.i))};
+  }
+  let s='<svg viewBox="0 0 '+W+' '+H+'" class="dg dgc" role="img" aria-label="'+esc(o.nom||"Diagramme d'accord")+'"'+
+        ' data-b="'+b+'" data-nf="'+NF+'" data-t="'+T+'" data-fh="'+FH+'" data-l="'+L+'" data-sp="'+SP.toFixed(3)+'">';
+  /* touche */
+  s+='<rect x="'+(L-5)+'" y="'+T+'" width="'+(W-L-R+10)+'" height="'+(NF*FH)+'" fill="#F7F2E8"/>';
+  /* frettes : une ligne à chaque limite de case */
+  for(let k=0;k<=NF;k++){
+    const sillet=(k===0&&b===1);
+    s+='<line class="dg-frette" x1="'+(L-5)+'" y1="'+yf(k)+'" x2="'+(W-R+5)+'" y2="'+yf(k)+'"'+
+       ' stroke="'+(sillet?"#15100D":"#4E443B")+'" stroke-width="'+(sillet?5:1.5)+'"'+(sillet?' stroke-linecap="square"':'')+'/>';
+  }
+  /* cordes : la plus grave (à gauche) est la plus épaisse */
+  for(let i=0;i<6;i++)
+    s+='<line x1="'+xs(i)+'" y1="'+T+'" x2="'+xs(i)+'" y2="'+yf(NF)+'" stroke="#2A221C" stroke-width="'+(1.9-i*.22).toFixed(2)+'"/>';
+  /* numéro de la première case quand on n'est pas au sillet */
+  if(b>1) s+='<text x="'+(L-9)+'" y="'+(yc(b)+4)+'" class="dgc-b">'+b+'</text>';
+  if(bar){
+    const y=yc(bar.fret);
+    s+='<rect class="dg-barre" x="'+(xs(bar.from)-8)+'" y="'+(y-8)+'" width="'+(xs(bar.to)-xs(bar.from)+16)+'" height="16" rx="8" fill="#15100D"/>';
   }
   v.forEach((val,i)=>{
-    const cx=L+i*SP;
-    if(val<0) s+='<text x="'+cx+'" y="'+(T-9)+'" class="dgx">✕</text>';
-    else if(val===0) s+='<circle cx="'+cx+'" cy="'+(T-13)+'" r="4" fill="none" stroke="#EDE7DA" stroke-width="1.5"/>';
+    const cx=xs(i);
+    if(val<0) s+='<text x="'+cx+'" y="'+(T-10)+'" class="dgc-x">✕</text>';
+    else if(val===0) s+='<circle cx="'+cx+'" cy="'+(T-14)+'" r="4.6" fill="none" stroke="#15100D" stroke-width="1.6"/>';
     else{
-      const y=T+(val-b)*FH+FH/2;
-      s+='<circle cx="'+cx+'" cy="'+(y+1)+'" r="8" fill="#000" opacity=".35"/>'+
-         '<circle cx="'+cx+'" cy="'+y+'" r="8" fill="url(#dgd)"/>';
-      if(f[i]) s+='<text x="'+cx+'" y="'+(y+3.6)+'" class="dgn">'+f[i]+'</text>';
+      const y=yc(val);
+      s+='<circle class="dg-doigt" data-corde="'+i+'" cx="'+cx+'" cy="'+y+'" r="8" fill="#15100D"/>';
+      if(f&&f[i]) s+='<text x="'+cx+'" y="'+(y+3.5)+'" class="dgc-n">'+f[i]+'</text>';
     }
-    /* nom de la corde à vide, sous le manche */
-    s+='<text x="'+cx+'" y="'+(H-6)+'" class="dgs">'+esc(gCordeNom(i,tun))+'</text>';
+    s+='<text x="'+cx+'" y="'+(H-7)+'" class="dgc-s">'+esc(o.cordes?o.cordes[i]:noteName(tun[i]))+'</text>';
   });
   return s+'</svg>';
+}
+function gDiagSVG(x,tun){
+  return dessinAccord(x.v,x.f,{tun,barre:x.barre,nom:"Diagramme "+gNom(x),cordes:tun.map((m,i)=>gCordeNom(i,tun))});
 }
 
 /* nom des cordes à vide tel qu'il est écrit dans l'accordage (Ré♭ et non Do♯) */
 function gCordeNom(i,tun){
-  const T=TUNINGS[TUN];
-  if(NOTA==="fr"&&T&&T.m===tun){
+  const T=Object.values(TUNINGS).find(x=>x.m===tun)||Object.values(TUNINGS).find(x=>x.m.join()===tun.join());
+  if(NOTA==="fr"&&T){
     const l=T.n.split("— ")[1]; const n=l?l.trim().split(/\s+/):[];
     if(n.length===6) return n[i];
   }
@@ -5058,36 +5093,9 @@ function chooseChord(root,q){
   CROOT=root; CQUAL=q; renderExplorateur();
   const el=$("#explorateur"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
 }
-function diagSVG(v,f,base){
-  const pos=v.filter(x=>x>0);
-  const min=pos.length?Math.min(...pos):1, max=pos.length?Math.max(...pos):1;
-  const b=(max<=4)?1:min, NF=Math.max(4,Math.min(5,max-b+1));
-  const W=118,H=136,L=17,T=32,SP=(W-2*L)/5,FH=(H-T-14)/NF;
-  let s='<svg viewBox="0 0 '+W+' '+H+'" class="dg">'+
-    '<rect x="'+(L-7)+'" y="'+T+'" width="'+(W-2*L+14)+'" height="'+(NF*FH)+'" rx="2" fill="url(#dgw)"/>';
-  for(let i=0;i<6;i++) s+='<line x1="'+(L+i*SP)+'" y1="'+T+'" x2="'+(L+i*SP)+'" y2="'+(T+NF*FH)+'" stroke="#C8BCA9" stroke-width="'+(.6+i*.22)+'" opacity=".85"/>';
-  for(let k=0;k<=NF;k++) s+='<line x1="'+(L-7)+'" y1="'+(T+k*FH)+'" x2="'+(W-L+7)+'" y2="'+(T+k*FH)+'" stroke="'+(k===0&&b===1?"#EDE7DA":"url(#dgf)")+'" stroke-width="'+(k===0&&b===1?4:1.4)+'"/>';
-  if(b>1) s+='<text x="'+(L-11)+'" y="'+(T+FH*.7)+'" class="dgb">'+b+'</text>';
-  const f1=f.map((n,i)=>({n,i})).filter(o=>o.n===1&&v[o.i]>0);
-  if(f1.length>1){
-    const fr=v[f1[0].i];
-    if(f1.every(o=>v[o.i]===fr)){
-      const x1=L+Math.min(...f1.map(o=>o.i))*SP, x2=L+Math.max(...f1.map(o=>o.i))*SP;
-      s+='<rect x="'+(x1-6.5)+'" y="'+(T+(fr-b)*FH+FH/2-6.5)+'" width="'+(x2-x1+13)+'" height="13" rx="6.5" fill="#17110E" opacity=".92"/>';
-    }
-  }
-  v.forEach((val,i)=>{
-    const x=L+i*SP;
-    if(val<0) s+='<text x="'+x+'" y="'+(T-9)+'" class="dgx">✕</text>';
-    else if(val===0) s+='<circle cx="'+x+'" cy="'+(T-13)+'" r="4" fill="none" stroke="#EDE7DA" stroke-width="1.5"/>';
-    else{
-      const y=T+(val-b)*FH+FH/2;
-      s+='<circle cx="'+x+'" cy="'+(y+1)+'" r="8" fill="#000" opacity=".35"/>'+
-         '<circle cx="'+x+'" cy="'+y+'" r="8" fill="url(#dgd)"/>';
-      if(f[i]) s+='<text x="'+x+'" y="'+(y+3.6)+'" class="dgn">'+f[i]+'</text>';
-    }
-  });
-  return s+'</svg>';
+function diagSVG(v,f,base,t){
+  const tun=t||TUNINGS.standard.m;
+  return dessinAccord(v,f,{tun,cordes:tun.map((m,i)=>gCordeNom(i,tun))});
 }
 function renderExplorateur(){
   const box=$("#explorateur"); if(!box) return;
@@ -5119,7 +5127,7 @@ function renderExplorateur(){
        '<button data-l="'+l+'" aria-pressed="'+(l===CLVL)+'">'+n+'</button>').join("")+'</div>'+
    '</div>'+
    (vs.length?'<div class="voicings">'+vs.map((v,i)=>
-     '<button class="vc" data-v="'+i+'">'+diagSVG(v.v,v.f,v.base)+
+     '<button class="vc" data-v="'+i+'">'+diagSVG(v.v,v.f,v.base,v.t)+
        '<b>'+v.n+'</b><i>'+(v.base===0?"position ouverte":"case "+v.base)+'</i>'+
        '<span class="diff">'+[1,2,3,4,5].map(n=>'<i class="'+(n<=v.lvl?"on":"")+'"></i>').join("")+'</span>'+
      '</button>').join("")+'</div>'
