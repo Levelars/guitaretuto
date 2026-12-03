@@ -1970,6 +1970,8 @@ const TUNINGS={
    w:"C'est le Drop D baissé d'un ton et demi. Il faut des cordes nettement plus grosses (tirant 12 ou 13) ou une guitare baryton, sinon elles sont trop molles pour sonner juste."},
  "dadgad":{n:"DADGAD — Ré La Ré Sol La Ré",c:"DADGAD",m:[38,45,50,55,57,62],
    w:"À vide, les six cordes forment un Ré sus4 : ni majeur ni mineur. C'est pour ça que les accords « sus » et add9 y sont les plus faciles, et que les majeurs et mineurs complets demandent plus de doigts."},
+ "angel":{n:"Angel tuning — Do Sol Ré Sol Sol Ré",c:"Angel tuning",m:[36,43,50,55,55,62],
+   w:"On ne monte aucune corde : on descend la 6e de deux tons (Mi → Do), la 5e d'un ton (La → Sol), la 2e de deux tons (Si → Sol) et la 1re d'un ton (Mi → Ré). Les cordes 3 et 2 jouent exactement la même note (Sol) : c'est cet unisson qui donne le son « angélique ». À vide, les cordes forment un Do sus2, d'où les accords sus et add9 très faciles. Les cordes descendues de deux tons sont loin de leur note de départ : dans l'accordeur au micro, choisis la corde à la main (bouton sous l'aiguille) pour qu'il ne la confonde pas avec sa voisine."},
  "openg":{n:"Open G — Ré Sol Ré Sol Si Ré",c:"Open G",m:[38,43,50,55,59,62],
    w:"Les cordes à vide forment un accord de Sol. Un seul doigt à plat sur les cinq cordes aiguës donne tous les accords majeurs (case 5 = Do, case 7 = Ré). Le ✕ sur la corde grave n'est pas une erreur : elle donne un Ré, et l'accord deviendrait un Sol avec Ré à la basse. Beaucoup la grattent quand même pour un son plus plein."},
  "opend":{n:"Open D — Ré La Ré Fa♯ La Ré",c:"Open D",m:[38,45,50,54,57,62],
@@ -2941,6 +2943,12 @@ function gMaison(tun){
     const eq=a=>pcs.length===3&&a.every(x=>pcs.includes(x));
     if(eq(maj)) return r;
     if(eq(min)) return (r+3)%12;                 /* tonalité majeure relative */
+  }
+  /* cordes à vide en accord « sus » (Ré sus4 en DADGAD, Do sus2 / Sol sus4
+     en Angel tuning) : la tonalité est celle de la quinte de l'accord sus2 */
+  for(let r=0;r<12;r++){
+    const sus=[r,(r+2)%12,(r+7)%12];
+    if(pcs.length===3&&sus.every(x=>pcs.includes(x))) return (r+7)%12;
   }
   if((tun[2]-tun[0])===12) return tun[0]%12;
   return (tun[0]+3)%12;
@@ -3982,7 +3990,10 @@ function afficherLecture(midi,now){
     detail="Note jouée "+joue+" · "+f.toFixed(1)+" Hz";
   }else{
     cents=(midi-m[i])*100; titre=noteName(m[i]);
-    detail="Corde "+(6-i)+" · visée "+nomNote(m[i])+" ("+mtof(m[i]).toFixed(1)+" Hz) · jouée "+joue+" ("+f.toFixed(1)+" Hz)";
+    /* deux cordes accordées sur la même note (Angel tuning) : on ne peut pas
+       savoir laquelle sonne, on le dit au lieu d'en nommer une au hasard */
+    const jumelles=cordeChoisie<0?m.map((x,k)=>x===m[i]?k:-1).filter(k=>k>=0):[i];
+    detail=(jumelles.length>1?"Cordes "+jumelles.map(k=>6-k).join(" ou ")+" (même note)":"Corde "+(6-i))+" · visée "+nomNote(m[i])+" ("+mtof(m[i]).toFixed(1)+" Hz) · jouée "+joue+" ("+f.toFixed(1)+" Hz)";
     if(cordeChoisie<0&&Math.abs(cents)>=100) detail+=" · pas la bonne corde ? Choisis-la ci-dessous";
   }
   const a=Math.abs(cents);
@@ -3996,7 +4007,7 @@ function afficherLecture(midi,now){
   if(etaitJuste){ msg.textContent="Juste ✓"; msg.className="vu-msg ok"; }
   else if(cents<0){ msg.textContent=a>50?"Trop grave"+demiTons(cents)+" — tends la corde":"Un peu grave — tends légèrement"; msg.className="vu-msg"; }
   else { msg.textContent=a>50?"Trop aiguë"+demiTons(cents)+" — détends sous la note, puis remonte":"Un peu aiguë — détends sous la note, puis remonte"; msg.className="vu-msg"; }
-  $$("#mic-strings .strbtn").forEach((x,k)=>x.classList.toggle("target",k===i));
+  $$("#mic-strings .strbtn").forEach((x,k)=>x.classList.toggle("target",k===i||(i>=0&&cordeChoisie<0&&m[k]===m[i])));
 }
 /* La courbe : les 4 dernières secondes de l'écart, en cents. On y voit
    la note monter vers la bande verte pendant qu'on tourne la mécanique,
@@ -4475,13 +4486,23 @@ function renderEar(){
        '<button class="btn ghost sm" data-drone="'+ref.toFixed(3)+'" data-k="h0" data-l="'+nomCorde(0)+', '+noteName(m[0])+'">▶ Référence</button></div>';
     let sansHarmo=0;
     P.forEach((p,i)=>{
-      if(p.iv===5){
+      if(p.iv===0){
+        const f=p.fa*2;
+        h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
+          '<p>Même note que la '+nomCorde(p.s)+' (unisson).<br>Référence : harmonique 12ᵉ case de la '+nomCorde(p.s)+'.<br>À régler : harmonique 12ᵉ case de la '+nomCorde(p.s+1)+'. <span class="mono">'+f.toFixed(1)+' Hz</span></p></div>'+
+          '<button class="btn ghost sm" data-drone="'+f.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="Harmonique 12ᵉ case, '+nomCorde(p.s)+'">▶ Référence</button></div>';
+      }else if(p.iv===7){
+        const f=p.fa*3;
+        h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
+          '<p>Référence : harmonique 7ᵉ case de la '+nomCorde(p.s)+'.<br>À régler : harmonique 12ᵉ case de la '+nomCorde(p.s+1)+'. <span class="mono">'+f.toFixed(1)+' Hz</span></p></div>'+
+          '<button class="btn ghost sm" data-drone="'+f.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="Harmonique 7ᵉ case, '+nomCorde(p.s)+'">▶ Référence</button></div>';
+      }else if(p.iv===5){
         const f=p.fa*4;
         h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
           '<p>Référence : harmonique 5ᵉ case de la '+nomCorde(p.s)+'.<br>À régler : harmonique 7ᵉ case de la '+nomCorde(p.s+1)+'. <span class="mono">'+f.toFixed(1)+' Hz</span></p></div>'+
           '<button class="btn ghost sm" data-drone="'+f.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="Harmonique 5ᵉ case, '+nomCorde(p.s)+'">▶ Référence</button></div>';
       }else{
-        sansHarmo++;
+        sansHarmo++;                                 /* tierces : pas d'harmonique fiable */
         h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
           '<p>Pas d\'harmonique simple ici : l\'écart est de '+p.iv+' demi-ton'+(p.iv>1?"s":"")+', pas de 5. Accorde cette corde sur sa note de référence, ou compare la <b>case '+p.iv+'</b> de la '+nomCorde(p.s)+' avec la '+nomCorde(p.s+1)+' à vide. <span class="mono">'+p.fb.toFixed(1)+' Hz</span></p></div>'+
           '<button class="btn ghost sm" data-drone="'+p.fb.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="'+nomCorde(p.s+1)+', '+p.nb+'">▶ Référence</button></div>';
@@ -4499,6 +4520,10 @@ function renderEar(){
       '<button class="btn ghost sm" data-drone="'+mtof(TUNINGS[TUN].m[0]).toFixed(3)+'" data-k="c0" data-l="'+nomCorde(0)+'">▶ Référence</button></div>'+
       P.map((p,i)=>{
         const excep=(p.iv!==5);
+        if(p.iv===0) return '<div class="pair"><div><h5>'+nomCorde(p.s)+' à vide  →  '+nomCorde(p.s+1)+' à vide</h5>'+
+          '<p>Les deux cordes jouent la même note, '+p.nb+' : joue-les ensemble à vide et règle la '+nomCorde(p.s+1)+' jusqu\'à ce que le battement disparaisse. <b>Aucune case à appuyer ici</b> — c\'est l\'unisson de cet accordage.'+
+          ' <span class="mono">'+p.fb.toFixed(1)+' Hz</span></p></div>'+
+          '<button class="btn ghost sm" data-drone="'+p.fb.toFixed(3)+'" data-k="c'+(i+1)+'" data-l="'+nomCorde(p.s+1)+', '+p.nb+'">▶ Référence</button></div>';
         return '<div class="pair"><div><h5>'+nomCorde(p.s)+', case '+p.iv+'  →  '+nomCorde(p.s+1)+' à vide</h5>'+
           '<p>Appuie la case '+p.iv+' de la '+nomCorde(p.s)+' : tu obtiens un '+p.nb+'. La '+nomCorde(p.s+1)+' à vide doit sonner pareil.'+
           (excep?' <b>Attention : c\'est la case '+p.iv+' ici, pas la 5</b> — c\'est l\'exception de cet accordage.':'')+
