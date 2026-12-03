@@ -676,6 +676,17 @@ header.top{border-bottom:1px solid rgba(199,154,58,.14);box-shadow:0 10px 30px -
 .dgb{font-family:var(--ff-mono);font-size:9px;fill:#C79A3A;text-anchor:end}
 .dgx{font-family:var(--ff-mono);font-size:10px;fill:#A6413C;text-anchor:middle}
 .dgn{font-family:var(--ff-mono);font-size:8.5px;fill:#F2ECE0;text-anchor:middle}
+.dgs{font-family:var(--ff-mono);font-size:7.5px;fill:#C79A3A;text-anchor:middle}
+.gtun-row{max-width:440px;margin:4px 0 16px}
+.gtun-row select{width:100%}
+.gcat-d{margin:4px 0 14px}
+.gwarn{margin:0 0 16px}
+.gsub{font-family:var(--ff-display);font-size:1.02rem;margin:20px 0 10px;color:var(--bone)}
+.gsub .muted{font-family:var(--ff-body,inherit);font-size:.8rem}
+.vc .gref{color:var(--seafoam);text-transform:none;letter-spacing:.02em}
+.gtun-ex{margin:14px 0 0;color:var(--nickel)}
+.gtun-ex b{color:var(--brass)}
+.fbtn[aria-pressed="true"] .muted{color:inherit;opacity:.75}
 
 /* ---- l'aiguille de l'accordeur ---- */
 .tuner-stage{background:var(--wood);box-shadow:var(--sh-3),var(--lip),inset 0 0 50px rgba(0,0,0,.3)}
@@ -1156,13 +1167,17 @@ html.standalone .ia-fab{bottom:calc(30px + var(--kb,0px))}
     <div class="tool" style="margin-top:14px">
       <div class="tool-head">
         <div id="o-biblio"><p class="eyebrow" style="margin:0">Outil 05</p><h3>Bibliothèque d'accords</h3></div>
-        <span class="small muted">Clique un accord pour l'entendre, corde par corde.</span>
+        <span class="small muted">Clique un accord pour l'entendre, dans ton accordage.</span>
+      </div>
+      <div class="gtun-row">
+        <label class="fld" for="lib-tuning">Accordage — le même que celui de l'accordeur</label>
+        <select id="lib-tuning"></select>
       </div>
       <div class="filters" id="chord-filters"></div>
-      <div class="chords" id="chords"></div>
+      <div id="chords"></div>
       <div class="note good" style="margin-top:20px">
         <b>Lire un diagramme</b>
-        Le manche est vu de face, comme si la guitare était posée debout devant toi. Les six lignes verticales sont les cordes (la plus à gauche est le Mi grave, la plus épaisse). Les lignes horizontales sont les frettes. Un point = un doigt, avec son numéro : 1 index, 2 majeur, 3 annulaire, 4 auriculaire. Un <b style="display:inline">O</b> au-dessus = corde jouée à vide. Un <b style="display:inline">X</b> = corde à ne pas faire sonner.
+        Le manche est vu de face, comme si la guitare était posée debout devant toi. Les six lignes verticales sont les cordes (la plus à gauche est le Mi grave, la plus épaisse). Les lignes horizontales sont les frettes. Un point = un doigt, avec son numéro : 1 index, 2 majeur, 3 annulaire, 4 auriculaire. Un <b style="display:inline">O</b> au-dessus = corde jouée à vide. Un <b style="display:inline">X</b> = corde à ne pas faire sonner. Sous le manche, la note de chaque corde à vide dans l'accordage choisi : vérifie qu'elle correspond à ta guitare.
       </div>
     </div>
   </section>
@@ -1927,14 +1942,42 @@ const SEANCE=[
 const NOTES_FR=["Do","Do#","Ré","Ré#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
 const NOTES_EN=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const DEG=["1","b2","2","b3","3","4","b5","5","b6","6","b7","7"];
+/* Accordages : notes vérifiées sur la liste des accordages de guitare
+   (Wikipedia, « List of guitar tunings »). m = notes MIDI, de la corde
+   grave à l'aiguë. ref = accordage dont il garde exactement les formes.
+   c = nom court. w = ce qu'il faut savoir avant de s'y mettre. */
 const TUNINGS={
- "standard":{n:"Standard — Mi La Ré Sol Si Mi",m:[40,45,50,55,59,64]},
- "dropd":{n:"Drop D — Ré La Ré Sol Si Mi",m:[38,45,50,55,59,64]},
- "eb":{n:"Demi-ton plus bas (Mi♭)",m:[39,44,49,54,58,63]},
- "dadgad":{n:"DADGAD — Ré La Ré Sol La Ré",m:[38,45,50,55,57,62]},
- "openg":{n:"Open G — Ré Sol Ré Sol Si Ré",m:[38,43,50,55,59,62]},
- "opend":{n:"Open D — Ré La Ré Fa# La Ré",m:[38,45,50,54,57,62]},
- "dropc":{n:"Drop C — Do Sol Do Fa La Ré",m:[36,43,48,53,57,62]}
+ "standard":{n:"Standard — Mi La Ré Sol Si Mi",c:"standard",m:[40,45,50,55,59,64]},
+ "eb":{n:"Demi-ton plus bas — Mi♭ La♭ Ré♭ Sol♭ Si♭ Mi♭",c:"Mi♭",m:[39,44,49,54,58,63],ref:"standard",
+   w:"Toutes les formes sont celles de l'accordage standard, mais chaque accord sonne un demi-ton plus bas : la forme de Mi mineur donne un Mi♭ mineur. Le nom affiché est celui de l'accord que l'on entend vraiment ; la forme standard correspondante est rappelée sous chaque diagramme."},
+ "dstd":{n:"Un ton plus bas (Ré standard) — Ré Sol Do Fa La Ré",c:"Ré standard",m:[38,43,48,53,57,62],ref:"standard",
+   w:"Mêmes formes que l'accordage standard, un ton plus bas : la forme de Sol donne un Fa. Le nom affiché est celui que l'on entend ; la forme standard est rappelée sous chaque diagramme."},
+ "dropd":{n:"Drop D — Ré La Ré Sol Si Mi",c:"Drop D",m:[38,45,50,55,59,64],
+   w:"Seule la corde grave change (Mi → Ré). Tous les accords qui n'utilisent pas la 6e corde gardent leur forme standard ; ceux qui l'utilisent changent. Les power chords se jouent d'un seul doigt à plat sur les trois cordes graves."},
+ "doubledropd":{n:"Double Drop D — Ré La Ré Sol Si Ré",c:"Double Drop D",m:[38,45,50,55,59,62],
+   w:"Les deux cordes de Mi descendent à Ré. Les accords qui touchent la 1re ou la 6e corde changent de forme."},
+ "dropcs":{n:"Drop C♯ — Do♯ Sol♯ Do♯ Fa♯ La♯ Ré♯",c:"Drop C♯",m:[37,44,49,54,58,63],ref:"dropd",
+   w:"C'est le Drop D baissé d'un demi-ton : mêmes formes, accords un demi-ton plus bas. La forme Drop D correspondante est rappelée sous chaque diagramme."},
+ "dropc":{n:"Drop C — Do Sol Do Fa La Ré",c:"Drop C",m:[36,43,48,53,57,62],ref:"dropd",
+   w:"C'est le Drop D baissé d'un ton : mêmes formes, accords un ton plus bas. Des cordes un peu plus grosses (tirant 11 ou 12) évitent qu'elles frisent."},
+ "dropb":{n:"Drop B — Si Fa♯ Si Mi Sol♯ Do♯",c:"Drop B",m:[35,42,47,52,56,61],ref:"dropd",
+   w:"C'est le Drop D baissé d'un ton et demi. Il faut des cordes nettement plus grosses (tirant 12 ou 13) ou une guitare baryton, sinon elles sont trop molles pour sonner juste."},
+ "dadgad":{n:"DADGAD — Ré La Ré Sol La Ré",c:"DADGAD",m:[38,45,50,55,57,62],
+   w:"À vide, les six cordes forment un Ré sus4 : ni majeur ni mineur. C'est pour ça que les accords « sus » et add9 y sont les plus faciles, et que les majeurs et mineurs complets demandent plus de doigts."},
+ "openg":{n:"Open G — Ré Sol Ré Sol Si Ré",c:"Open G",m:[38,43,50,55,59,62],
+   w:"Les cordes à vide forment un accord de Sol. Un seul doigt à plat sur les cinq cordes aiguës donne tous les accords majeurs (case 5 = Do, case 7 = Ré). Le ✕ sur la corde grave n'est pas une erreur : elle donne un Ré, et l'accord deviendrait un Sol avec Ré à la basse. Beaucoup la grattent quand même pour un son plus plein."},
+ "opend":{n:"Open D — Ré La Ré Fa♯ La Ré",c:"Open D",m:[38,45,50,54,57,62],
+   w:"Les six cordes à vide forment un accord de Ré. Un seul doigt à plat sur les six cordes donne tous les accords majeurs (case 5 = Sol, case 7 = La)."},
+ "opene":{n:"Open E — Mi Si Mi Sol♯ Si Mi",c:"Open E",m:[40,47,52,56,59,64],
+   w:"Attention : trois cordes montent au-dessus du standard (La → Si, Ré → Mi, Sol → Sol♯), ce qui tend fort le manche. Monte-les doucement. Open D avec un capodastre en case 2 donne exactement le même son en ménageant la guitare."},
+ "opena":{n:"Open A — Mi La Mi La Do♯ Mi",c:"Open A",m:[40,45,52,57,61,64],
+   w:"Attention : trois cordes montent au-dessus du standard (Ré → Mi, Sol → La, Si → Do♯). Monte-les doucement. Open G avec un capodastre en case 2 donne exactement le même son en ménageant la guitare."},
+ "openc":{n:"Open C — Do Sol Do Sol Do Mi",c:"Open C",m:[36,43,48,55,60,64],
+   w:"La corde grave descend jusqu'au Do : des cordes un peu plus grosses évitent qu'elle frise. Un seul doigt à plat donne tous les accords majeurs (case 5 = Fa, case 7 = Sol)."},
+ "opendm":{n:"Open D mineur — Ré La Ré Fa La Ré",c:"Open D mineur",m:[38,45,50,53,57,62],
+   w:"Les cordes à vide forment un Ré mineur. Un doigt à plat donne tous les accords mineurs ; les majeurs demandent un doigt de plus."},
+ "opengm":{n:"Open G mineur — Ré Sol Ré Sol Si♭ Ré",c:"Open G mineur",m:[38,43,50,55,58,62],
+   w:"Les cordes à vide forment un Sol mineur. Un doigt à plat donne tous les accords mineurs ; les majeurs demandent un doigt de plus."}
 };
 const SCALES={
  "pentam":{n:"Pentatonique mineure",i:[0,3,5,7,10],d:"Les cinq notes de l'improvisation. Presque tout y sonne juste : c'est la première gamme à connaître."},
@@ -2574,7 +2617,9 @@ $("#seance").innerHTML=SEANCE.map(s=>'<li><h4>'+s.t+'</h4><p>'+s.e+'</p></li>').
    ATELIER — accordeur
    ============================================================ */
 let TUN="standard";
+try{ const k=localStorage.getItem("guitaretuto:accordage"); if(k&&TUNINGS[k]) TUN=k; }catch(_){}
 $("#tuning").innerHTML=Object.entries(TUNINGS).map(([k,v])=>'<option value="'+k+'">'+v.n+'</option>').join("");
+$("#tuning").value=TUN;
 function renderTuner(){
   const m=TUNINGS[TUN].m;
   const html=m.map((mi,s)=>
@@ -2584,13 +2629,7 @@ function renderTuner(){
   $("#mic-strings").innerHTML=html;
   if(typeof marquerCorde==="function") marquerCorde();
 }
-$("#tuning").onchange=e=>{
-  TUN=e.target.value; renderTuner(); refreshToolFB();
-  if(typeof hist!=="undefined"){ hist=[]; trackLag=0; }
-  if(typeof suivi!=="undefined"&&suivi) suivi.reset();
-  if(typeof cordeVerrou!=="undefined") cordeVerrou=-1;
-  if(typeof renderEar==="function") renderEar();
-};
+$("#tuning").onchange=e=>setTuning(e.target.value);
 $("#tuner-strings").onclick=e=>{
   const b=e.target.closest(".strbtn"); if(!b) return;
   const m=+b.dataset.m;
@@ -2707,64 +2746,395 @@ $("#scale-play").onclick=()=>{
 /* ============================================================
    ATELIER — accords
    ============================================================ */
-let CFAM="Ouverts";
-const CFAMS=[...new Set(CHORDS.map(c=>c.c))];
-$("#chord-filters").innerHTML=CFAMS.map(f=>'<button class="fbtn" data-c="'+f+'" aria-pressed="'+(f===CFAM)+'">'+f+'</button>').join("");
-function chordSVG(c){
-  const pos=c.v.filter(v=>v>0);
-  const min=pos.length?Math.min(...pos):1, max=pos.length?Math.max(...pos):1;
-  const base=(max<=4)?1:min;
-  const NFR=Math.max(4,Math.min(5,max-base+1));
-  const W=96,H=104,L=13,T=24,SPX=(W-2*L)/5,FH=(H-T-8)/NFR;
-  let s='<svg viewBox="0 0 '+W+' '+H+' " width="100%" role="img" aria-label="Diagramme de '+c.n+'">';
-  s+='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="none"/>';
-  for(let i=0;i<6;i++) s+='<line x1="'+(L+i*SPX)+'" y1="'+T+'" x2="'+(L+i*SPX)+'" y2="'+(T+NFR*FH)+'" stroke="#8B8073" stroke-width="'+(0.8+i*0.18)+'"/>';
-  for(let f=0;f<=NFR;f++) s+='<line x1="'+L+'" y1="'+(T+f*FH)+'" x2="'+(W-L)+'" y2="'+(T+f*FH)+'" stroke="#8B8073" stroke-width="'+(f===0&&base===1?3.2:0.8)+'"/>';
-  if(base>1) s+='<text x="'+(L-5)+'" y="'+(T+FH*0.72)+'" font-size="8" text-anchor="end" fill="#6B6055" font-family="monospace">'+base+'</text>';
-  /* barré */
-  const f1=c.f.map((n,i)=>({n,i})).filter(o=>o.n===1&&c.v[o.i]>0);
-  if(f1.length>1){
-    const fr=c.v[f1[0].i];
-    if(f1.every(o=>c.v[o.i]===fr)){
-      const x1=L+Math.min(...f1.map(o=>o.i))*SPX, x2=L+Math.max(...f1.map(o=>o.i))*SPX;
-      s+='<rect x="'+(x1-5)+'" y="'+(T+(fr-base)*FH+FH/2-5)+'" width="'+(x2-x1+10)+'" height="10" rx="5" fill="#15100D"/>';
-    }
+/* ============================================================
+   ACCORDS CALCULÉS POUR L'ACCORDAGE CHOISI
+   Aucune grille n'est recopiée : chaque position est calculée à
+   partir des notes réelles des six cordes de l'accordage, puis
+   vérifiée note par note. Une grille n'est gardée que si :
+     · toutes les notes jouées appartiennent à l'accord ;
+     · les notes indispensables sont présentes (fondamentale,
+       tierce, septième… selon l'accord) ;
+     · la note la plus grave entendue est la fondamentale ;
+     · aucune corde étouffée n'est coincée entre deux cordes
+       jouées (l'accord se gratte d'un seul geste) ;
+     · elle se joue avec quatre doigts au plus, sur quatre cases
+       au plus, avec un barré réellement faisable.
+   ============================================================ */
+const GQ={
+ maj:{iv:[0,4,7],s:"",n:"majeur"},
+ min:{iv:[0,3,7],s:"m",n:"mineur"},
+ "5":{iv:[0,7],s:"5",n:"power chord"},
+ "7":{iv:[0,4,7,10],s:"7",n:"septième"},
+ m7:{iv:[0,3,7,10],s:"m7",n:"mineur 7"},
+ maj7:{iv:[0,4,7,11],s:"maj7",n:"majeur 7"},
+ sus2:{iv:[0,2,7],s:"sus2",n:"sus2"},
+ sus4:{iv:[0,5,7],s:"sus4",n:"sus4"},
+ add9:{iv:[0,2,4,7],s:"add9",n:"add9"},
+ "6":{iv:[0,4,7,9],s:"6",n:"sixte"},
+ m6:{iv:[0,3,7,9],s:"m6",n:"mineur 6"},
+ dim:{iv:[0,3,6],s:"dim",n:"diminué"},
+ aug:{iv:[0,4,8],s:"aug",n:"augmenté"},
+ m7b5:{iv:[0,3,6,10],s:"m7♭5",n:"mineur 7 ♭5"},
+ dim7:{iv:[0,3,6,9],s:"dim7",n:"diminué 7"},
+ "9":{iv:[0,2,4,7,10],s:"9",n:"neuvième"},
+ "7s9":{iv:[0,3,4,7,10],s:"7♯9",n:"septième ♯9"}
+};
+/* notes indispensables : la quinte juste peut manquer dans un accord de
+   quatre sons ou plus (c'est l'usage), jamais la tierce ni la septième */
+function gqReq(iv){ return iv.length>=4 ? iv.filter(i=>i!==7) : iv.slice(); }
+
+/* doigté : sans barré si quatre doigts suffisent, sinon barré de l'index
+   sur la case la plus basse. Renvoie null si l'accord est injouable. */
+function gDoigte(v,unDoigt){
+  const fr=[]; v.forEach((f,i)=>{ if(f>0) fr.push({i,f}); });
+  const out=v.map(()=>0);
+  if(!fr.length) return {f:out,n:0,barre:null,stretch:0};
+  const fmin=Math.min(...fr.map(o=>o.f));
+  /* règle « un doigt par case » ; si elle demande plus de quatre doigts,
+     on resserre (doigts consécutifs) et on note l'écart de la main */
+  const assign=(list,first)=>{
+    list.sort((a,b)=>a.f-b.f||a.i-b.i);
+    const nat=[]; let prev=first-1;
+    list.forEach(o=>{ prev=Math.max(prev+1,(o.f-fmin)+1); nat.push(prev); });
+    if(nat.every(x=>x<=4)){ list.forEach((o,k)=>out[o.i]=nat[k]); return 0; }
+    let stretch=0;
+    list.forEach((o,k)=>{ out[o.i]=first+k;
+      const ideal=(o.f-fmin)+1; if(first+k<ideal) stretch=Math.max(stretch,ideal-(first+k)); });
+    return stretch;
+  };
+  /* barré possible : l'index à plat sur la case la plus basse, sur toutes
+     les cordes entre la plus grave et la plus aiguë pressées à cette case ;
+     aucune corde à vide ni étouffée ne peut se trouver dessous */
+  const at=fr.filter(o=>o.f===fmin).map(o=>o.i);
+  const a=Math.min(...at), b=Math.max(...at);
+  let barreOk=at.length>=2;
+  for(let i=a;i<=b&&barreOk;i++) if(!(v[i]>=fmin)) barreOk=false;
+  const plat=barreOk&&(()=>{ for(let i=a;i<=b;i++) if(v[i]!==fmin) return false; return true; })();
+  /* trois notes ou moins : un doigt par note. Quatre : petit barré
+     seulement s'il est à plat (cas du Fa simplifié), sinon quatre doigts. */
+  /* power chord : un seul doigt à plat quand les notes sont sur la même case */
+  if(unDoigt&&plat&&a===Math.min(...fr.map(o=>o.i))&&b===Math.max(...fr.map(o=>o.i))&&at.length===fr.length){
+    at.forEach(i=>out[i]=1);
+    return {f:out,n:1,barre:at.length>=2?{fret:fmin,from:a,to:b}:null,stretch:0};
   }
-  c.v.forEach((v,i)=>{
-    const x=L+i*SPX;
-    if(v<0) s+='<text x="'+x+'" y="'+(T-6)+'" font-size="9" text-anchor="middle" fill="#A6413C" font-family="monospace">✕</text>';
-    else if(v===0) s+='<circle cx="'+x+'" cy="'+(T-9)+'" r="3.4" fill="none" stroke="#15100D" stroke-width="1.3"/>';
+  if(fr.length<=3 || (fr.length===4 && !plat)){
+    const st=assign(fr.slice(),1);
+    return {f:out,n:fr.length,barre:null,stretch:st};
+  }
+  if(!barreOk) return null;
+  const rest=fr.filter(o=>!(o.f===fmin&&o.i>=a&&o.i<=b));
+  if(rest.length>3) return null;
+  for(let i=a;i<=b;i++) if(v[i]===fmin) out[i]=1;
+  const st=assign(rest,2);
+  return {f:out,n:1+rest.length,barre:{fret:fmin,from:a,to:b},stretch:st};
+}
+
+/* difficulté : plus le nombre est petit, plus c'est facile */
+function gScore(v,d,tun,q){
+  const fr=v.filter(x=>x>0), idx=[];
+  v.forEach((x,i)=>{ if(x>=0) idx.push(i); });
+  const basses=idx[0], aigues=5-idx[idx.length-1];
+  let s=d.n*1.0;
+  if(d.barre){ const w=d.barre.to-d.barre.from+1; s+= w>=4 ? 2.6 : 0.9; }
+  if(fr.length){
+    const span=Math.max(...fr)-Math.min(...fr);
+    s+= span>=3 ? 1.6 : span*0.5;
+    s+= d.stretch*0.9;
+    const fmin=Math.min(...fr);
+    s+= Math.max(0,fmin-1)*0.12;                 /* main déplacée vers le haut du manche */
+    if(fmin>=4&&v.some(x=>x===0)) s+=0.8+0.25*(fmin-4);   /* cordes à vide loin de la main */
+  }
+  s+= basses*0.45;                               /* basses à ne pas gratter */
+  if(basses>=2) s+=0.4;
+  s+= aigues*(q==="5"?0.3:1.2);               /* aiguës à étouffer : difficile en grattant
+                                                   (sauf power chord, joué sur les graves) */
+  /* deux notes trop proches dans le grave : son boueux */
+  const p=idx.map(i=>tun[i]+v[i]).sort((a,b)=>a-b);
+  if(p.length>1){ const dlt=p[1]-p[0];
+    if(dlt<3&&p[0]<55) s+=1.5; else if(dlt<=4&&p[0]<48) s+=0.6; }
+  return Math.round(s*100)/100;
+}
+
+/* Grilles de référence de l'accordage standard (bibliothèque du site) :
+   dans un accordage qui a les mêmes écarts entre cordes (standard,
+   un demi-ton ou un ton plus bas), on les préfère à égalité, parce que
+   ce sont celles que l'élève voit partout. */
+function gClassique(tun,v){
+  if(typeof CHORDS==="undefined") return false;
+  const STDI=[0,5,10,15,19,24];
+  if(!tun.every((m,i)=>m-tun[0]===STDI[i])) return false;
+  const k=v.join(",");
+  return CHORDS.some(c=>c.v.join(",")===k);
+}
+/* toutes les grilles d'un accord dans un accordage donné */
+const G_CACHE={};
+function gVoicings(tun,root,qid,opt){
+  opt=opt||{};
+  const q=GQ[qid]; if(!q) return [];
+  const key=tun.join(",")+"|"+root+"|"+qid+"|"+(opt.minStr||0)+"|"+(opt.maxFret||12);
+  if(G_CACHE[key]) return G_CACHE[key];
+  const set=new Set(q.iv.map(i=>(root+i)%12));
+  const req=gqReq(q.iv).map(i=>(root+i)%12);
+  const minStr=opt.minStr|| (q.iv.length>=3 ? 4 : 2);
+  const maxFret=opt.maxFret||12;
+  const seen=new Set(), out=[];
+  for(let p=1;p<=Math.min(maxFret,12);p++){
+    const opts=tun.map(t=>{
+      const o=[-1];
+      if(set.has(((t)%12+12)%12)) o.push(0);
+      for(let f=p;f<=p+3;f++) if(set.has((t+f)%12)) o.push(f);
+      return o;
+    });
+    const v=[0,0,0,0,0,0];
+    (function rec(i){
+      if(i===6){ test(v.slice()); return; }
+      for(const f of opts[i]){ v[i]=f; rec(i+1); }
+    })(0);
+  }
+  function test(v){
+    const idx=[]; v.forEach((f,i)=>{ if(f>=0) idx.push(i); });
+    if(idx.length<minStr) return;
+    if(idx[idx.length-1]-idx[0]+1!==idx.length) return;      /* corde étouffée au milieu */
+    const fr=v.filter(x=>x>0);
+    if(fr.length && Math.max(...fr)-Math.min(...fr)>3) return;
+    if(fr.length && Math.max(...fr)>12) return;                 /* au-delà de la 12e case : inutile et peu accessible */
+    const k=v.join(","); if(seen.has(k)) return; seen.add(k);
+    /* la note la plus grave entendue doit être la fondamentale */
+    let low=999; idx.forEach(i=>{ const m=tun[i]+v[i]; if(m<low) low=m; });
+    if(((low%12)+12)%12!==root) return;
+    const pcs=new Set(idx.map(i=>(tun[i]+v[i])%12));
+    for(const r of req) if(!pcs.has(r)) return;
+    for(const pc of pcs) if(!set.has(pc)) return;
+    const d=gDoigte(v,qid==="5"); if(!d) return;
+    const pos=fr.length?Math.min(...fr):0;
+    out.push({v,f:d.f,barre:d.barre,doigts:d.n,base:(fr.length&&Math.max(...fr)>4)?pos:0,
+              pos,score:Math.max(0,gScore(v,d,tun,qid)-(gClassique(tun,v)?1.2:0)),cordes:idx.length,root,q:qid});
+  }
+  out.sort((a,b)=>a.score-b.score||b.cordes-a.cordes);
+  G_CACHE[key]=out;
+  return out;
+}
+
+/* ---- les cinq catégories, chacune classée du plus simple au plus dur ---- */
+const G_CATS=[
+ {id:"base",   n:"Accords de base",   d:"Les accords majeurs et mineurs les plus faciles dans cet accordage : ceux à apprendre en premier."},
+ {id:"debut",  n:"Débutant",          d:"Septièmes, sus, add9… en position ouverte, trois doigts au plus et sans barré complet."},
+ {id:"inter",  n:"Intermédiaire",     d:"Quatre doigts, petits barrés, positions plus haut sur le manche, couleurs plus riches."},
+ {id:"barres", n:"Barrés",            d:"Un barré pour chacun des 24 accords majeurs et mineurs : la forme la plus jouable dans cet accordage."},
+ {id:"simples",n:"Simplifiés",        d:"Versions allégées sur 2 à 4 cordes, à utiliser quand l'accord complet est encore trop dur."}
+];
+const G_CAT_CACHE={};
+/* tonalité naturelle de l'accordage : accord des cordes à vide pour un
+   accordage ouvert, note de la corde grave pour un accordage « drop »,
+   Sol pour la famille de l'accordage standard. Elle sert seulement à
+   départager les accords de base, jamais à les fabriquer. */
+function gMaison(tun){
+  const pcs=[...new Set(tun.map(m=>m%12))];
+  for(let r=0;r<12;r++){
+    const maj=[r,(r+4)%12,(r+7)%12], min=[r,(r+3)%12,(r+7)%12];
+    const eq=a=>pcs.length===3&&a.every(x=>pcs.includes(x));
+    if(eq(maj)) return r;
+    if(eq(min)) return (r+3)%12;                 /* tonalité majeure relative */
+  }
+  if((tun[2]-tun[0])===12) return tun[0]%12;
+  return (tun[0]+3)%12;
+}
+function gCategories(tun){
+  const key=tun.join(",");
+  if(G_CAT_CACHE[key]) return G_CAT_CACHE[key];
+  const vs=(r,q,o)=>gVoicings(tun,r,q,o);
+  const maxF=x=>Math.max(0,...x.v);
+  const large=x=>x.barre&&(x.barre.to-x.barre.from+1)>=4;
+  const nom=x=>x.root+"|"+x.q;
+  const pris=new Set();
+  const res={base:[],debut:[],inter:[],barres:[],simples:[]};
+  /* 1. base : majeurs et mineurs, au plus trois doigts, sans barré de
+     plusieurs doigts (le barré d'un seul doigt des accordages ouverts
+     compte comme un accord de base), au moins quatre cordes */
+  const h=gMaison(tun);
+  /* accords de la tonalité naturelle et de sa voisine (sous-dominante) */
+  const dans=(x,k)=>((x.q==="maj"&&[0,5,7].includes((x.root-k+12)%12))||(x.q==="min"&&[2,4,9].includes((x.root-k+12)%12)));
+  const diat=x=>dans(x,h)||dans(x,(h+5)%12);
+  const cand=[];
+  for(let r=0;r<12;r++) for(const q of ["maj","min"]){
+    const b=vs(r,q).find(x=>x.doigts<=3&&(!x.barre||x.doigts===1)&&maxF(x)<=7&&x.cordes>=4);
+    if(b&&b.score<=5.0&&(diat(b)||b.score<=3.4)) cand.push(b);
+  }
+  const cle=x=>x.score-(diat(x)?0.9:0);
+  cand.sort((a,b)=>cle(a)-cle(b)).slice(0,10).sort((a,b)=>a.score-b.score)
+      .forEach(x=>{ res.base.push(x); pris.add(nom(x)); });
+  /* 2. débutant : autres couleurs en position ouverte, trois doigts au plus */
+  const c2=[];
+  for(let r=0;r<12;r++) for(const q of ["maj","min","7","m7","maj7","sus2","sus4","add9"]){
+    if(pris.has(r+"|"+q)) continue;
+    const b=vs(r,q).find(x=>x.doigts<=3&&!large(x)&&!(x.barre&&x.doigts>1)&&maxF(x)<=5&&x.cordes>=(q==="5"?3:4));
+    if(b&&b.score<=5.6) c2.push(b);
+  }
+  c2.sort((a,b)=>a.score-b.score).slice(0,16).forEach(x=>{ res.debut.push(x); pris.add(nom(x)); });
+  /* 3. intermédiaire : sans grand barré, quatre doigts permis */
+  const c3=[];
+  for(let r=0;r<12;r++) for(const q of ["maj","min","7","m7","maj7","sus2","sus4","add9","6","m6","9","dim","aug","m7b5","dim7"]){
+    if(pris.has(r+"|"+q)) continue;
+    const b=vs(r,q).find(x=>!large(x)&&x.cordes>=4);
+    if(b&&b.score<=7.2) c3.push(b);
+  }
+  c3.sort((a,b)=>a.score-b.score).slice(0,20).forEach(x=>{ res.inter.push(x); pris.add(nom(x)); });
+  /* 4. barrés : les 24 majeurs et mineurs */
+  for(let r=0;r<12;r++) for(const q of ["maj","min"]){
+    const b=vs(r,q).find(x=>large(x)&&x.cordes>=5&&x.pos<=11&&x.score<=10.5);
+    if(b) res.barres.push(b);
+  }
+  res.barres.sort((a,b)=>a.score-b.score);
+  /* 5. simplifiés : versions sur 3-4 cordes des accords difficiles,
+     plus les power chords */
+  for(let r=0;r<12;r++) for(const q of ["maj","min"]){
+    if(res.base.some(x=>x.root===r&&x.q===q)) continue;
+    const full=vs(r,q)[0];
+    const b=vs(r,q,{minStr:3}).find(x=>x.cordes<=4&&x.doigts<=3&&!large(x));
+    if(b&&(!full||b.score<full.score+1.5)) res.simples.push(Object.assign({remplace:true},b));
+  }
+  for(let r=0;r<12;r++){
+    /* power chord : fondamentale sur une des trois cordes graves */
+    const pc=vs(r,"5",{minStr:2}).filter(x=>x.cordes<=3&&x.doigts<=3&&x.v.findIndex(f=>f>=0)<=2)
+      .sort((a,b)=>(a.score-0.8*a.cordes)-(b.score-0.8*b.cordes));
+    const b=pc[0];
+    if(b) res.simples.push(b);
+  }
+  res.simples.sort((a,b)=>a.score-b.score);
+  G_CAT_CACHE[key]=res;
+  return res;
+}
+
+/* ---- noms d'accords : bémols pour Mi♭, La♭, Si♭ (usage courant) ---- */
+const G_FR=["Do","Do♯","Ré","Mi♭","Mi","Fa","Fa♯","Sol","La♭","La","Si♭","Si"];
+const G_EN=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+const gRac=pc=>(NOTA==="fr"?G_FR:G_EN)[((pc%12)+12)%12];
+const gSym=x=>G_EN[x.root]+GQ[x.q].s;
+function gNom(x){
+  const q=GQ[x.q];
+  if(x.q==="maj") return gRac(x.root)+(NOTA==="fr"?" majeur":"");
+  if(x.q==="min") return gRac(x.root)+(NOTA==="fr"?" mineur":"m");
+  return gRac(x.root)+" "+q.s;
+}
+/* difficulté sur cinq crans, d'après le score calculé */
+const gNiv=s=>s<2.5?1:s<4.2?2:s<5.8?3:s<7.6?4:5;
+const gTun=()=>TUNINGS[TUN].m;
+
+/* diagramme : même dessin que l'explorateur, plus le nom de chaque corde à vide */
+function gDiagSVG(x,tun){
+  const v=x.v, f=x.f;
+  const pos=v.filter(k=>k>0);
+  const min=pos.length?Math.min(...pos):1, max=pos.length?Math.max(...pos):1;
+  const b=(max<=4)?1:min, NF=Math.max(4,Math.min(5,max-b+1));
+  const W=118,H=150,L=17,T=32,SP=(W-2*L)/5,FH=(H-T-28)/NF;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" class="dg" role="img" aria-label="Diagramme '+esc(gNom(x))+'">'+
+    '<rect x="'+(L-7)+'" y="'+T+'" width="'+(W-2*L+14)+'" height="'+(NF*FH)+'" rx="2" fill="url(#dgw)"/>';
+  for(let i=0;i<6;i++) s+='<line x1="'+(L+i*SP)+'" y1="'+T+'" x2="'+(L+i*SP)+'" y2="'+(T+NF*FH)+'" stroke="#C8BCA9" stroke-width="'+(.6+(5-i)*.22)+'" opacity=".85"/>';
+  for(let k=0;k<=NF;k++) s+='<line x1="'+(L-7)+'" y1="'+(T+k*FH)+'" x2="'+(W-L+7)+'" y2="'+(T+k*FH)+'" stroke="'+(k===0&&b===1?"#EDE7DA":"url(#dgf)")+'" stroke-width="'+(k===0&&b===1?4:1.4)+'"/>';
+  if(b>1) s+='<text x="'+(L-11)+'" y="'+(T+FH*.7)+'" class="dgb">'+b+'</text>';
+  if(x.barre){
+    const x1=L+x.barre.from*SP, x2=L+x.barre.to*SP, y=T+(x.barre.fret-b)*FH+FH/2;
+    s+='<rect x="'+(x1-7.5)+'" y="'+(y-7.5)+'" width="'+(x2-x1+15)+'" height="15" rx="7.5" fill="#17110E" opacity=".92"/>';
+  }
+  v.forEach((val,i)=>{
+    const cx=L+i*SP;
+    if(val<0) s+='<text x="'+cx+'" y="'+(T-9)+'" class="dgx">✕</text>';
+    else if(val===0) s+='<circle cx="'+cx+'" cy="'+(T-13)+'" r="4" fill="none" stroke="#EDE7DA" stroke-width="1.5"/>';
     else{
-      const y=T+(v-base)*FH+FH/2;
-      s+='<circle cx="'+x+'" cy="'+y+'" r="6.2" fill="#15100D"/>';
-      if(c.f[i]) s+='<text x="'+x+'" y="'+(y+3)+'" font-size="8" text-anchor="middle" fill="#EDE7DA" font-family="monospace">'+c.f[i]+'</text>';
+      const y=T+(val-b)*FH+FH/2;
+      s+='<circle cx="'+cx+'" cy="'+(y+1)+'" r="8" fill="#000" opacity=".35"/>'+
+         '<circle cx="'+cx+'" cy="'+y+'" r="8" fill="url(#dgd)"/>';
+      if(f[i]) s+='<text x="'+cx+'" y="'+(y+3.6)+'" class="dgn">'+f[i]+'</text>';
     }
+    /* nom de la corde à vide, sous le manche */
+    s+='<text x="'+cx+'" y="'+(H-6)+'" class="dgs">'+esc(gCordeNom(i,tun))+'</text>';
   });
   return s+'</svg>';
 }
+
+/* nom des cordes à vide tel qu'il est écrit dans l'accordage (Ré♭ et non Do♯) */
+function gCordeNom(i,tun){
+  const T=TUNINGS[TUN];
+  if(NOTA==="fr"&&T&&T.m===tun){
+    const l=T.n.split("— ")[1]; const n=l?l.trim().split(/\s+/):[];
+    if(n.length===6) return n[i];
+  }
+  return gRac(tun[i]);
+}
+/* la forme correspondante dans l'accordage de référence (standard ou Drop D),
+   pour les accordages simplement baissés : même doigté, nom différent */
+function gFormeRef(x){
+  const T=TUNINGS[TUN]; if(!T.ref) return "";
+  const d=TUNINGS[T.ref].m[0]-T.m[0];
+  return G_EN[(x.root+d+12)%12]+GQ[x.q].s;
+}
+
+var GCAT="base";
+function gCarte(x,i,tun){
+  const ref=gFormeRef(x);
+  const ou=x.barre?("barré case "+x.barre.fret):(x.base>0?"case "+x.base:"position ouverte");
+  return '<button class="vc gcard" data-g="'+i+'">'+gDiagSVG(x,tun)+
+    '<b>'+esc(gNom(x))+'</b><i>'+esc(gSym(x))+' · '+ou+'</i>'+
+    (ref?'<i class="gref">forme de '+esc(ref)+' en '+esc(TUNINGS[TUNINGS[TUN].ref].c)+'</i>':'')+
+    '<span class="diff" title="Difficulté '+gNiv(x.score)+' sur 5">'+[1,2,3,4,5].map(n=>'<i class="'+(n<=gNiv(x.score)?"on":"")+'"></i>').join("")+'</span>'+
+  '</button>';
+}
 function renderChords(){
-  const list=CHORDS.filter(c=>c.c===CFAM);
-  $("#chords").innerHTML=list.map((c,i)=>
-   '<div class="chordcard" data-c="'+CHORDS.indexOf(c)+'" role="button" tabindex="0">'+chordSVG(c)+
-   '<b>'+c.n+'</b><i>'+c.s+'</i></div>').join("");
+  const box=$("#chords"); if(!box) return;
+  const tun=gTun(), cats=gCategories(tun), T=TUNINGS[TUN];
+  const sel=$("#lib-tuning");
+  if(sel){
+    if(!sel.options.length) sel.innerHTML=Object.entries(TUNINGS).map(([k,v])=>'<option value="'+k+'">'+esc(v.n)+'</option>').join("");
+    sel.value=TUN;
+  }
+  $("#chord-filters").innerHTML=G_CATS.map(c=>
+    '<button class="fbtn" data-c="'+c.id+'" aria-pressed="'+(c.id===GCAT)+'">'+c.n+' <span class="muted">'+cats[c.id].length+'</span></button>').join("");
+  const cat=G_CATS.find(c=>c.id===GCAT), list=cats[GCAT];
+  let h='<p class="small muted gcat-d">'+cat.d+' Classés du plus simple au plus difficile.</p>';
+  if(T.w) h+='<div class="note gwarn"><b>À savoir pour cet accordage</b>'+T.w+'</div>';
+  const cartes=(l)=>'<div class="voicings">'+l.map(x=>gCarte(x,list.indexOf(x),tun)).join("")+'</div>';
+  if(!list.length) h+='<p class="small muted">Aucun accord de cette catégorie ne se joue proprement dans cet accordage : regarde les autres catégories.</p>';
+  else if(GCAT==="simples"){
+    const mini=list.filter(x=>x.q!=="5"), pc=list.filter(x=>x.q==="5");
+    if(mini.length) h+='<h4 class="gsub">Accords allégés <span class="muted">— remplacent l\'accord complet, sur 3 ou 4 cordes</span></h4>'+cartes(mini);
+    if(pc.length) h+='<h4 class="gsub">Power chords <span class="muted">— fondamentale et quinte, ni majeurs ni mineurs : ils remplacent les deux en rock</span></h4>'+cartes(pc);
+  }
+  else h+=cartes(list);
+  box.innerHTML=h;
+  box.__list=list;
 }
 $("#chord-filters").onclick=e=>{
   const b=e.target.closest(".fbtn"); if(!b) return;
-  CFAM=b.dataset.c; $$("#chord-filters .fbtn").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
-  renderChords();
+  GCAT=b.dataset.c; renderChords();
 };
+/* l'accord sonne dans l'accordage où il est écrit */
 function strum(c){
-  const t=TUNINGS.standard.m;
+  const t=c.t||TUNINGS.standard.m;
   let k=0;
   c.v.forEach((v,i)=>{ if(v>=0){ pluck(mtof(t[i]+v),{when:k*.055,dur:2.6,vol:.36}); k++; } });
 }
 $("#chords").addEventListener("click",e=>{
-  const el=e.target.closest(".chordcard"); if(el) strum(CHORDS[+el.dataset.c]);
+  const el=e.target.closest(".gcard"); if(!el) return;
+  const x=$("#chords").__list[+el.dataset.g]; if(x) strum({v:x.v,t:gTun()});
 });
-$("#chords").addEventListener("keydown",e=>{
-  if(e.key!=="Enter"&&e.key!==" ") return;
-  const el=e.target.closest(".chordcard"); if(el){ e.preventDefault(); strum(CHORDS[+el.dataset.c]); }
-});
+if($("#lib-tuning")) $("#lib-tuning").onchange=e=>setTuning(e.target.value);
+
+/* ---- un seul accordage pour tout le site : accordeur, bibliothèque,
+        explorateur, manche. Il est mémorisé d'une visite à l'autre. ---- */
+function setTuning(k){
+  if(!TUNINGS[k]) return;
+  TUN=k;
+  const s=$("#tuning"); if(s&&s.value!==k) s.value=k;
+  try{ localStorage.setItem("guitaretuto:accordage",k); }catch(_){}
+  renderTuner(); refreshToolFB();
+  if(typeof hist!=="undefined"){ hist=[]; trackLag=0; }
+  if(typeof suivi!=="undefined"&&suivi) suivi.reset();
+  if(typeof cordeVerrou!=="undefined") cordeVerrou=-1;
+  if(typeof renderEar==="function") renderEar();
+  renderChords();
+  if(typeof renderExplorateur==="function"&&typeof CQUAL!=="undefined") renderExplorateur();
+}
+
 
 /* ============================================================
    ATELIER — routine
@@ -4486,6 +4856,8 @@ aug:[
 /* ---- construction de toutes les positions d'un accord sur le manche ---- */
 const STD=[40,45,50,55,59,64];
 function voicings(root,qid,maxFret){
+  /* hors accordage standard, les grilles sont calculées pour l'accordage choisi */
+  if(typeof TUN!=="undefined"&&TUN!=="standard"&&GQ[qid]) return gExplo(root,qid);
   const q=QUAL.find(x=>x.id===qid); if(!q) return [];
   const set=new Set(q.iv.map(i=>(root+i)%12));
   const out=[];
@@ -4519,6 +4891,15 @@ function voicings(root,qid,maxFret){
     }
   });
   return out.sort((a,b)=>a.base-b.base||a.lvl-b.lvl);
+}
+function gExplo(root,qid){
+  const tun=gTun();
+  const all=gVoicings(tun,root,qid,{minStr:qid==="5"?2:3});
+  const par={};                                   /* la meilleure grille par position */
+  all.forEach(x=>{ if(!par[x.pos]||x.score<par[x.pos].score) par[x.pos]=x; });
+  return Object.values(par).sort((a,b)=>a.score-b.score).slice(0,8).sort((a,b)=>a.pos-b.pos)
+    .map(x=>({v:x.v,f:x.f,base:x.base,lvl:gNiv(x.score),rs:-1,t:tun,
+      n:x.barre?"barré case "+x.barre.fret:(x.pos?"case "+x.pos:"à vide")}));
 }
 /* La difficulté se déduit de la grille : un accord ouvert à trois doigts
    est un accord de première semaine, un barré avec écart de trois cases
@@ -4666,7 +5047,7 @@ $("#cercle-fam").addEventListener("click",e=>{
     pr.d.forEach((d,i)=>{
       const root=(KEY+DEGIV[d])%12, q=DEGQ[d];
       const vs=voicings(root,q,12).filter(v=>v.lvl<=CLVL);
-      if(vs.length) setTimeout(()=>strum({v:vs[0].v}),i*620);
+      if(vs.length) setTimeout(()=>strum({v:vs[0].v,t:vs[0].t}),i*620);
     });
     toast(pr.d.map(d=>noteName((KEY+DEGIV[d])%12)+QUAL.find(x=>x.id===DEGQ[d]).s).join("  ·  "));
   }
@@ -4722,6 +5103,9 @@ function renderExplorateur(){
        '<p class="small muted" style="margin:6px 0 0;max-width:52ch">'+q.d+'</p></div>'+
      '<button class="btn brass" id="expo-play">Écouter l\'accord</button>'+
    '</div>'+
+   '<p class="small gtun-ex">Grilles calculées pour l\'accordage <b>'+esc(TUNINGS[TUN].c)+'</b> — '+
+     (TUN==="standard"?'change-le dans l\'accordeur ou la bibliothèque d\'accords de l\'Atelier.':
+      'notes vérifiées corde par corde. <button class="vlink" data-tun-std>Revenir au standard</button>')+'</p>'+
    '<div class="notes-row">'+notes.map(n=>
      '<span class="nrole"><b>'+noteName(n.pc)+'</b><i>'+n.role+'</i></span>').join("")+'</div>'+
    (syn.length?'<div class="note good" style="margin:18px 0 0"><b>Exactement les mêmes notes</b>'+
@@ -4746,13 +5130,14 @@ function renderExplorateur(){
 }
 $("#explorateur").addEventListener("click",e=>{
   const vc=e.target.closest("[data-v]");
-  if(vc){ const v=$("#explorateur").__vs[+vc.dataset.v]; if(v) strum({v:v.v}); return; }
+  if(vc){ const v=$("#explorateur").__vs[+vc.dataset.v]; if(v) strum({v:v.v,t:v.t}); return; }
   const sy=e.target.closest(".synchip");
   if(sy){ chooseChord(+sy.dataset.root,sy.dataset.q); return; }
   const lv=e.target.closest("[data-l]");
   if(lv){ CLVL=+lv.dataset.l; renderExplorateur(); return; }
+  if(e.target.closest("[data-tun-std]")){ setTuning("standard"); return; }
   if(e.target.closest("#expo-play")){
-    const v=$("#explorateur").__vs[0]; if(v) strum({v:v.v});
+    const v=$("#explorateur").__vs[0]; if(v) strum({v:v.v,t:v.t});
   }
 });
 function renderPickers(){
@@ -4893,7 +5278,7 @@ const ANCRES=[
  {n:"Le métronome",           v:"atelier",  s:"#o-metronome",   k:"metronome tempo bpm rythme vitesse taper pulsation"},
  {n:"Le manche et les gammes",v:"atelier",  s:"#o-manche",      k:"manche gamme pentatonique mode notes touche fretboard"},
  {n:"Le générateur de routine",v:"atelier", s:"#o-routine",     k:"routine seance entrainement programme quotidien duree"},
- {n:"La bibliothèque d'accords",v:"atelier",s:"#o-biblio",      k:"bibliotheque accords diagrammes ouverts barres septiemes"},
+ {n:"La bibliothèque d'accords",v:"atelier",s:"#o-biblio",      k:"bibliotheque accords diagrammes ouverts barres septiemes accordage drop d open g dadgad simplifies debutant intermediaire"},
  {n:"Enregistrer ta guitare", v:"atelier",  s:"#o-echantillon", k:"enregistrer echantillon vrai son ma guitare micro"},
  {n:"Le cercle des quintes",  v:"accords",  s:"#cercle",        k:"cercle quintes tonalite famille degre progression ensemble"},
  {n:"L'explorateur d'accords",v:"accords",  s:"#explorateur",   k:"explorateur grilles positions manche caged forme voicing"},
