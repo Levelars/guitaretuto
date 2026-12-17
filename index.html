@@ -2151,7 +2151,17 @@ function pluck(freq,{dur,vol=.42,when=0,pos,bright,corps=true}={}){
   /* Le filtre d'amortissement retarde lui aussi le signal d'environ
      B/(1-B) échantillon. Sans le déduire, la note sort de 2 à 6 cents
      trop grave — rédhibitoire pour des notes de référence. */
-  const N=sr/freq - B/(1-B);
+  let N=sr/freq - B/(1-B);
+  /* Correction exacte : le retard des deux filtres de la boucle dépend un
+     peu de la fréquence. On calcule le retard réel de la boucle à la
+     fréquence voulue et on corrige, six fois : l'erreur tombe sous
+     0,01 cent, quelle que soit la fréquence d'échantillonnage. */
+  for(let it=0;it<6;it++){
+    const L0=Math.max(2,Math.floor(N-.5)), fr0=N-L0, a=(1-fr0)/(1+fr0), w=2*Math.PI*freq/sr;
+    const plp=Math.atan2(B*Math.sin(w),1-B*Math.cos(w));          /* retard de l'amortissement */
+    const pap=w-2*Math.atan2(a*Math.sin(w),1+a*Math.cos(w));       /* retard du passe-tout */
+    N+=sr/freq-(L0*w+plp+pap)/w;
+  }
   const L=Math.max(2,Math.floor(N-.5)), frac=N-L;
   const apc=(1-frac)/(1+frac);                       /* retard fractionnaire */
   const R=Math.pow(.001,1/(freq*T60));               /* gain de boucle */
@@ -2626,6 +2636,9 @@ $("#seance").innerHTML=SEANCE.map(s=>'<li><h4>'+s.t+'</h4><p>'+s.e+'</p></li>').
    ============================================================ */
 let TUN="standard";
 try{ const k=localStorage.getItem("guitaretuto:accordage"); if(k&&TUNINGS[k]) TUN=k; }catch(_){}
+/* accordage choisi juste avant : la guitare est probablement encore dedans */
+var TUN_AVANT="standard";
+try{ const k=localStorage.getItem("guitaretuto:accordage-avant"); if(k&&TUNINGS[k]) TUN_AVANT=k; }catch(_){}
 $("#tuning").innerHTML=Object.entries(TUNINGS).map(([k,v])=>'<option value="'+k+'">'+v.n+'</option>').join("");
 $("#tuning").value=TUN;
 function renderTuner(){
@@ -3166,6 +3179,7 @@ if($("#lib-tuning")) $("#lib-tuning").onchange=e=>setTuning(e.target.value);
         explorateur, manche. Il est mémorisé d'une visite à l'autre. ---- */
 function setTuning(k){
   if(!TUNINGS[k]) return;
+  if(k!==TUN){ TUN_AVANT=TUN; try{ localStorage.setItem("guitaretuto:accordage-avant",TUN_AVANT); }catch(_){} }
   TUN=k;
   const s=$("#tuning"); if(s&&s.value!==k) s.value=k;
   try{ localStorage.setItem("guitaretuto:accordage",k); }catch(_){}
@@ -3915,6 +3929,35 @@ function micLoop(){
    pincement puis gardée tant que la note sonne : elle ne bascule plus
    sur la corde voisine pendant qu'on tourne la mécanique.
    ───────────────────────────────────────────────────────────── */
+var cordeJumelles=[], cordeDoute=[];
+/* Quelle corde est jouée ? Une corde qu'on est en train d'accorder se
+   trouve quelque part sur son CHEMIN : entre sa note de départ (accordage
+   standard, ou accordage choisi juste avant) et sa note visée. On compare
+   donc la note jouée à ce chemin, et non à la seule note visée. Sans ça,
+   en passant en Drop B, le Mi grave encore en standard (Mi2) était pris
+   pour la corde 5 (Fa♯2), plus proche — et l'élève désaccordait la
+   mauvaise corde. À égalité, on préfère la corde dont la note visée est la
+   plus proche ; deux cordes accordées sur la même note (Angel tuning) sont
+   annoncées toutes les deux, puisque le son ne permet pas de les séparer. */
+function reconnaitreCorde(midi){
+  const m=TUNINGS[TUN].m, dep=[TUNINGS.standard.m];
+  if(typeof TUN_AVANT!=="undefined"&&TUNINGS[TUN_AVANT]&&TUN_AVANT!==TUN) dep.push(TUNINGS[TUN_AVANT].m);
+  const c=m.map((mi,k)=>{
+    const pts=[mi].concat(dep.map(d=>d[k])), lo=Math.min(...pts), hi=Math.max(...pts);
+    const d=midi<lo?lo-midi:(midi>hi?midi-hi:0);
+    /* à moins d'un demi-ton de son chemin, une corde est plausible */
+    return {k, d, dq:Math.max(0,d-.5), t:Math.abs(midi-mi)};
+  });
+  c.sort((a,b)=>(a.dq-b.dq)||(a.t-b.t)||(a.k-b.k));
+  const b=c[0];
+  if(b.d>7) return {corde:-1,ex:[],doute:[]};      /* loin de toute corde : lecture chromatique */
+  /* cordes jumelles (même note visée) : même conseil, on les nomme toutes */
+  const ex=c.filter(x=>m[x.k]===m[b.k]&&x.d<=1).map(x=>x.k).sort((x,y)=>x-y);
+  /* une autre corde, de note visée différente, pourrait aussi être sur son
+     chemin : on le signale plutôt que de trancher en silence */
+  const doute=c.filter(x=>m[x.k]!==m[b.k]&&x.dq===0).map(x=>x.k);
+  return {corde:b.k, ex, doute};
+}
 var cordeChoisie=-1, cordeVerrou=-1, suivi=null, aigCible=0, aigT=0, etaitJuste=false, trace=[];
 function nomNote(m){ const r=Math.round(m); return noteName(r)+(Math.floor(r/12)-1); }
 /* « de 3 demi-tons » seulement à partir d'un écart franc : annoncer
@@ -3975,11 +4018,7 @@ function afficherLecture(midi,now){
   const f=A4REF*Math.pow(2,(midi-69)/12);     /* même valeur lissée que les cents */
   let i=cordeChoisie;
   if(i<0){
-    if(cordeVerrou<0){
-      let bd=99;
-      m.forEach((mi,k)=>{ const d=Math.abs(midi-mi); if(d<bd){ bd=d; cordeVerrou=k; } });
-      if(bd>12) cordeVerrou=-1;     /* à plus d'une octave de toute corde : ce n'est pas une corde à vide */
-    }
+    if(cordeVerrou<0){ const rc=reconnaitreCorde(midi); cordeVerrou=rc.corde; cordeJumelles=rc.ex; cordeDoute=rc.doute; }
     i=cordeVerrou;
   }
   const joue=nomNote(midi);
@@ -3992,9 +4031,10 @@ function afficherLecture(midi,now){
     cents=(midi-m[i])*100; titre=noteName(m[i]);
     /* deux cordes accordées sur la même note (Angel tuning) : on ne peut pas
        savoir laquelle sonne, on le dit au lieu d'en nommer une au hasard */
-    const jumelles=cordeChoisie<0?m.map((x,k)=>x===m[i]?k:-1).filter(k=>k>=0):[i];
+    const jumelles=(cordeChoisie<0&&cordeJumelles.length>1)?cordeJumelles:[i];
     detail=(jumelles.length>1?"Cordes "+jumelles.map(k=>6-k).join(" ou ")+" (même note)":"Corde "+(6-i))+" · visée "+nomNote(m[i])+" ("+mtof(m[i]).toFixed(1)+" Hz) · jouée "+joue+" ("+f.toFixed(1)+" Hz)";
-    if(cordeChoisie<0&&Math.abs(cents)>=100) detail+=" · pas la bonne corde ? Choisis-la ci-dessous";
+    if(cordeChoisie<0&&cordeDoute.length) detail+=" · ou corde "+cordeDoute.map(k=>6-k).join(" ou ")+" ? Si oui, touche-la ci-dessous";
+    else if(cordeChoisie<0&&Math.abs(cents)>=100) detail+=" · pas la bonne corde ? Choisis-la ci-dessous";
   }
   const a=Math.abs(cents);
   etaitJuste=etaitJuste ? a<=JUSTE_C+1 : a<=JUSTE_C;   /* pas de clignotement à la limite */
@@ -4007,7 +4047,7 @@ function afficherLecture(midi,now){
   if(etaitJuste){ msg.textContent="Juste ✓"; msg.className="vu-msg ok"; }
   else if(cents<0){ msg.textContent=a>50?"Trop grave"+demiTons(cents)+" — tends la corde":"Un peu grave — tends légèrement"; msg.className="vu-msg"; }
   else { msg.textContent=a>50?"Trop aiguë"+demiTons(cents)+" — détends sous la note, puis remonte":"Un peu aiguë — détends sous la note, puis remonte"; msg.className="vu-msg"; }
-  $$("#mic-strings .strbtn").forEach((x,k)=>x.classList.toggle("target",k===i||(i>=0&&cordeChoisie<0&&m[k]===m[i])));
+  $$("#mic-strings .strbtn").forEach((x,k)=>x.classList.toggle("target",k===i||(i>=0&&cordeChoisie<0&&cordeJumelles.length>1&&cordeJumelles.includes(k))));
 }
 /* La courbe : les 4 dernières secondes de l'écart, en cents. On y voit
    la note monter vers la bande verte pendant qu'on tourne la mécanique,
@@ -4479,37 +4519,25 @@ function renderEar(){
       '<b>'+noteName(mi)+'</b><span>corde '+(6-s)+'</span></button>').join("")+'</div>';
   }
   else if(EARMODE==="harmo"){
-    const P=paires(), ref=mtof(m[0]);
-    let h='<p class="small muted" style="margin-top:0">La méthode la plus précise sans appareil. Effleure la corde juste au-dessus de la barrette — sans appuyer — et attaque : tu obtiens un son de cloche. Commence par accorder la corde 6, puis descends la liste dans l\'ordre.</p>';
-    h+='<div class="pair"><div><h5>Départ — '+nomCorde(0)+', '+noteName(m[0])+'</h5>'+
-       '<p>Tout repose sur elle : accorde-la sur la note de référence. <span class="mono">'+ref.toFixed(1)+' Hz</span></p></div>'+
-       '<button class="btn ghost sm" data-drone="'+ref.toFixed(3)+'" data-k="h0" data-l="'+nomCorde(0)+', '+noteName(m[0])+'">▶ Référence</button></div>';
-    let sansHarmo=0;
-    P.forEach((p,i)=>{
-      if(p.iv===0){
-        const f=p.fa*2;
-        h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
-          '<p>Même note que la '+nomCorde(p.s)+' (unisson).<br>Référence : harmonique 12ᵉ case de la '+nomCorde(p.s)+'.<br>À régler : harmonique 12ᵉ case de la '+nomCorde(p.s+1)+'. <span class="mono">'+f.toFixed(1)+' Hz</span></p></div>'+
-          '<button class="btn ghost sm" data-drone="'+f.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="Harmonique 12ᵉ case, '+nomCorde(p.s)+'">▶ Référence</button></div>';
-      }else if(p.iv===7){
-        const f=p.fa*3;
-        h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
-          '<p>Référence : harmonique 7ᵉ case de la '+nomCorde(p.s)+'.<br>À régler : harmonique 12ᵉ case de la '+nomCorde(p.s+1)+'. <span class="mono">'+f.toFixed(1)+' Hz</span></p></div>'+
-          '<button class="btn ghost sm" data-drone="'+f.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="Harmonique 7ᵉ case, '+nomCorde(p.s)+'">▶ Référence</button></div>';
-      }else if(p.iv===5){
-        const f=p.fa*4;
-        h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
-          '<p>Référence : harmonique 5ᵉ case de la '+nomCorde(p.s)+'.<br>À régler : harmonique 7ᵉ case de la '+nomCorde(p.s+1)+'. <span class="mono">'+f.toFixed(1)+' Hz</span></p></div>'+
-          '<button class="btn ghost sm" data-drone="'+f.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="Harmonique 5ᵉ case, '+nomCorde(p.s)+'">▶ Référence</button></div>';
-      }else{
-        sansHarmo++;                                 /* tierces : pas d'harmonique fiable */
-        h+='<div class="pair"><div><h5>'+nomCorde(p.s+1)+' — '+p.nb+'</h5>'+
-          '<p>Pas d\'harmonique simple ici : l\'écart est de '+p.iv+' demi-ton'+(p.iv>1?"s":"")+', pas de 5. Accorde cette corde sur sa note de référence, ou compare la <b>case '+p.iv+'</b> de la '+nomCorde(p.s)+' avec la '+nomCorde(p.s+1)+' à vide. <span class="mono">'+p.fb.toFixed(1)+' Hz</span></p></div>'+
-          '<button class="btn ghost sm" data-drone="'+p.fb.toFixed(3)+'" data-k="h'+(i+1)+'" data-l="'+nomCorde(p.s+1)+', '+p.nb+'">▶ Référence</button></div>';
-      }
+    /* Chaque corde est réglée sur une référence exacte, et non sur la corde
+       voisine. Deux harmoniques voisines donnent un intervalle PUR, plus
+       large ou plus serré de 2 cents que celui de la guitare : enchaînées
+       d'une corde à l'autre, ces erreurs s'additionnaient jusqu'à 6 cents
+       en accordage standard — assez pour que l'accordeur dise faux. */
+    const P=paires();
+    let h='<p class="small muted" style="margin-top:0">La méthode la plus précise à l\'oreille. Effleure la corde juste au-dessus de la <b>12ᵉ barrette</b> — sans appuyer — et attaque : tu obtiens un son de cloche, pur, où le battement s\'entend très bien. Lance la référence de la corde et tourne la mécanique jusqu\'à ce que le battement disparaisse. Chaque référence est calculée au centième de ton près pour l\'accordage choisi.</p>';
+    m.forEach((mi,s)=>{
+      const f=2*mtof(mi), p=s>0?P[s-1]:null;
+      let ctrl="";
+      if(p&&p.iv===0) ctrl="Contrôle : elle sonne exactement comme la "+nomCorde(p.s)+" (même note).";
+      else if(p&&p.iv===5) ctrl="Contrôle : son harmonique 7ᵉ case sonne presque comme l\'harmonique 5ᵉ case de la "+nomCorde(p.s)+" — à 2 cents près, c\'est normal.";
+      else if(p&&p.iv===7) ctrl="Contrôle : elle sonne presque comme l\'harmonique 7ᵉ case de la "+nomCorde(p.s)+" — à 2 cents près, c\'est normal.";
+      h+='<div class="pair"><div><h5>'+nomCorde(s)+' — '+noteName(mi)+'</h5>'+
+        '<p>Harmonique 12ᵉ case de la '+nomCorde(s)+', réglée sur la référence. <span class="mono">'+f.toFixed(2)+' Hz</span>'+
+        (ctrl?'<br><span class="small muted">'+ctrl+'</span>':'')+'</p></div>'+
+        '<button class="btn ghost sm" data-drone="'+f.toFixed(4)+'" data-k="h'+s+'" data-l="Harmonique 12ᵉ case, '+nomCorde(s)+', '+noteName(mi)+'">▶ Référence</button></div>';
     });
-    h+='<div class="note" style="margin-top:16px"><b>À savoir</b>Les harmoniques donnent des intervalles purs, très légèrement plus larges que ceux d\'un piano — environ 2 centièmes de ton. Inaudible en jouant seul, parfois gênant avec un clavier : dans ce cas, vérifie les cordes aiguës sur leur note de référence.'+
-      (sansHarmo?' Dans cet accordage, '+sansHarmo+' corde'+(sansHarmo>1?"s ne se prêtent":" ne se prête")+' pas à la méthode : les lignes correspondantes te donnent la solution de remplacement.':'')+'</div>';
+    h+='<div class="note" style="margin-top:16px"><b>Pourquoi pas d\'une corde à l\'autre ?</b>Comparer les harmoniques de deux cordes voisines (5ᵉ et 7ᵉ case) donne un intervalle pur, qui diffère de 2 cents de celui de la guitare. Sur une corde, c\'est inaudible ; enchaîné sur toute la guitare, l\'écart s\'additionne jusqu\'à 6 cents. Ici chaque corde a sa propre référence exacte : l\'erreur ne s\'additionne plus, dans aucun accordage.</div>';
     box.innerHTML=h;
   }
   else{
@@ -5896,9 +5924,12 @@ function echPourFreq(freq){
   if(!ECH||!ECH.length) return null;
   const m=69+12*Math.log2(freq/A4REF);
   let best=null, dmin=99;
-  ECH.forEach(s=>{ const d=Math.abs(s.midi-m); if(d<dmin){ dmin=d; best=s; } });
+  /* la hauteur de l'échantillon est gardée en hertz : changer le diapason
+     après l'enregistrement ne doit pas fausser les notes rejouées */
+  const hauteur=s=>s.hz?69+12*Math.log2(s.hz/A4REF):s.midi;
+  ECH.forEach(s=>{ const d=Math.abs(hauteur(s)-m); if(d<dmin){ dmin=d; best=s; } });
   if(!best||dmin>7.5) return null;            /* trop loin : le modèle reprend la main */
-  return {buf:best.buf, rate:Math.pow(2,(m-best.midi)/12)};
+  return {buf:best.buf, rate:best.hz?freq/best.hz:Math.pow(2,(m-best.midi)/12)};
 }
 
 /* enregistrement d'une corde */
@@ -5942,7 +5973,7 @@ async function echEnregistrer(i){
     if(!prop){ st.textContent="Trop faible ou pas de note claire. Recommence en jouant plus fort."; echEnCours=-1; echRender(); return; }
     if(!ECH) ECH=[];
     ECH=ECH.filter(x=>x.corde!==i);
-    ECH.push({corde:i,midi:prop.midi,buf:prop.buf});
+    ECH.push({corde:i,midi:prop.midi,hz:prop.hz,buf:prop.buf});
     ECH.sort((a,b)=>a.midi-b.midi);
     st.innerHTML='Corde '+(6-i)+' enregistrée — note reconnue : <b>'+noteName(Math.round(prop.midi))+'</b>';
     pluck(mtof(prop.midi),{vol:.5});
@@ -5980,7 +6011,7 @@ function echNettoyer(c,brut){
     if(i>dur-fd) g*=(dur-i)/fd;
     d[i]*=g;
   }
-  return {buf,midi};
+  return {buf,midi,hz:r.f};
 }
 
 function echEffacer(){
